@@ -26,16 +26,18 @@ class TorchGraphLearner:
         huber_delta: float = 1.0,
         grad_clip: float = 10.0,
         device: str = "cpu",
+        node_mode: str = "abs",
     ) -> None:
         self.device = torch.device(device)
         self.online = EdgeGAT(
-            edge_dim, NODE_DIM, hidden, heads, layers, n_out=3, dueling=dueling
-        ).to(self.device)
+            edge_dim, NODE_DIM, hidden, heads, layers, n_out=3, dueling=dueling,
+            node_mode=node_mode,
+        ).to(self.device)  # fmt: skip
         self.target = copy.deepcopy(self.online).requires_grad_(False)
         self.opt = torch.optim.Adam(self.online.parameters(), lr=lr)
         self.tau, self.delta, self.clip = tau, huber_delta, grad_clip
         self.meta = {"edge_dim": edge_dim, "hidden": hidden, "heads": heads,
-                     "layers": layers, "dueling": dueling}  # fmt: skip
+                     "layers": layers, "dueling": dueling, "node_mode": node_mode}  # fmt: skip
 
     def _t(self, a: np.ndarray, dtype: torch.dtype = torch.float32) -> torch.Tensor:
         return torch.as_tensor(a, dtype=dtype, device=self.device)

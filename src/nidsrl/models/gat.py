@@ -16,7 +16,7 @@ import numpy as np
 import torch
 from torch import nn
 
-from nidsrl.graph.snapshot import GraphBatch, Snapshot, collate
+from nidsrl.graph.snapshot import NODE_MODES, GraphBatch, Snapshot, collate
 
 
 def scatter_softmax(score: torch.Tensor, idx: torch.Tensor, n: int) -> torch.Tensor:
@@ -75,8 +75,15 @@ class EdgeGAT(nn.Module):
         n_out: int = 1,
         dueling: bool = False,
         head_hidden: int = 128,
+        node_mode: str = "abs",
     ) -> None:
         super().__init__()
+        if node_mode not in NODE_MODES:
+            raise ValueError(f"node_mode must be one of {sorted(NODE_MODES)}")
+        lo, hi = NODE_MODES[node_mode]
+        mask = torch.zeros(node_dim)
+        mask[lo:hi] = 1.0  # which node-feature columns the model may see
+        self.register_buffer("node_mask", mask)
         self.edge_enc = nn.Sequential(
             nn.Linear(edge_dim, hidden), nn.ReLU(), nn.Linear(hidden, hidden)
         )
@@ -97,7 +104,7 @@ class EdgeGAT(nn.Module):
         self, x: torch.Tensor, node_x: torch.Tensor, src: torch.Tensor, dst: torch.Tensor
     ) -> torch.Tensor:
         e = self.edge_enc(x)
-        h = self.node_enc(node_x)
+        h = self.node_enc(node_x * self.node_mask)
         for layer in self.layers:
             h = layer(h, e, src, dst)
         z = self.body(torch.cat([h[src], h[dst], e], dim=1))
@@ -119,12 +126,15 @@ class GraphScorer:
         layers: int = 2,
         lr: float = 1e-3,
         device: str = "cpu",
+        node_mode: str = "abs",
     ) -> None:
         self.device = torch.device(device)
-        self.net = EdgeGAT(edge_dim, node_dim, hidden, heads, layers, n_out=1).to(self.device)
+        self.net = EdgeGAT(
+            edge_dim, node_dim, hidden, heads, layers, n_out=1, node_mode=node_mode
+        ).to(self.device)
         self.opt = torch.optim.Adam(self.net.parameters(), lr=lr)
         self.meta = {"edge_dim": edge_dim, "node_dim": node_dim, "hidden": hidden,
-                     "heads": heads, "layers": layers}  # fmt: skip
+                     "heads": heads, "layers": layers, "node_mode": node_mode}  # fmt: skip
 
     def _t(self, a: np.ndarray, dtype: torch.dtype = torch.float32) -> torch.Tensor:
         return torch.as_tensor(a, dtype=dtype, device=self.device)

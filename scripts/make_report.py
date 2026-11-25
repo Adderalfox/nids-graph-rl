@@ -10,7 +10,7 @@ import argparse
 from pathlib import Path
 
 from nidsrl.config import load_config
-from nidsrl.eval.report import collect_results, matrix_markdown, summarize
+from nidsrl.eval.report import collect_results, matrix_markdown, summarize, timing_markdown
 
 METRICS = ("macro_f1", "roc_auc", "tpr_at_fpr_1pct", "fpr", "unseen_detection_rate")
 RL_METRICS = (*METRICS, "prevented", "collateral")
@@ -28,6 +28,8 @@ def main() -> int:
         return 1
     summary = summarize(df)
     out = [f"# {args.kind} results (mean ± std over seeds; diagonal = in-dataset test rows)\n"]
+    out.append("## Run time (minutes)\n")
+    out.append(timing_markdown(df) + "\n")
     for model in sorted(summary["model"].unique()):
         for metric in RL_METRICS if args.kind == "rl_env" else METRICS:
             out.append(f"## {model}: {metric}\n")

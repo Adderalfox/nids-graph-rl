@@ -50,6 +50,8 @@ def collect_results(runs_dir: str | Path, kind: str = "baseline") -> pd.DataFram
                 "kind": pair["kind"],
                 "seed": meta["seed"],
                 "n_flows": pair["n_flows"],
+                "train_min": (meta.get("timing") or {}).get("train_minutes"),
+                "eval_min": (meta.get("timing") or {}).get("eval_minutes"),
             }
             for name, mpath in METRIC_PATHS.items():
                 row[name] = _dig(pair, mpath)
@@ -68,6 +70,26 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     out = mean.add_suffix("_mean").join(std.add_suffix("_std"))
     out["n_seeds"] = grouped["seed"].nunique()
     return out.reset_index()
+
+
+def timing_markdown(df: pd.DataFrame) -> str:
+    """Per model: seeds, training minutes and evaluation minutes (mean ± std over runs).
+
+    Training = data preparation + training + validation + calibration; evaluation = scoring
+    all source->target pairs for that policy (for runs made with --eval-stride > 1 this is a
+    thinned evaluation). Runs recorded before timing existed show '-'.
+    """
+    if df.empty or "train_min" not in df:
+        return "(no timing recorded)"
+    runs = df.drop_duplicates(["model", "source", "seed", "train_min", "eval_min"])
+    lines = ["| model | source | runs | train min | eval min |", "|---|---|---|---|---|"]
+    for (model, source), g in runs.groupby(["model", "source"], sort=True):
+        cells = []
+        for col in ("train_min", "eval_min"):
+            v = g[col].dropna()
+            cells.append("-" if v.empty else f"{v.mean():.1f}±{v.std(ddof=0):.1f}")
+        lines.append(f"| {model} | {source} | {g['seed'].nunique()} | {cells[0]} | {cells[1]} |")
+    return "\n".join(lines)
 
 
 def _fmt(mean: float, std: float, n: int) -> str:

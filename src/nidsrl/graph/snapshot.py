@@ -16,7 +16,11 @@ from nidsrl.rl.env import N_CONT
 from nidsrl.rl.rundata import N_FEATURES
 
 LOGN_COL = N_FEATURES + N_CONT  # obs column holding log1p(flows) / 10
-NODE_DIM = 4  # log out-degree, log in-degree, log out-flows, log in-flows
+NODE_DIM = 8
+# columns 0:4  "abs": log out/in degree, log out/in flows (depend on how big the network is)
+# columns 4:8  "rel": the same four quantities relative to the window average
+#                     log1p(deg * N / E) and log1p(flows * N / total_flows): scale-free
+NODE_MODES = {"abs": (0, 4), "rel": (4, 8), "both": (0, 8), "none": (0, 0)}
 _NODE_SCALE = np.array([5.0, 5.0, 12.0, 12.0], dtype=np.float32)
 
 
@@ -25,7 +29,7 @@ class Snapshot:
     x: np.ndarray  # (E, d) edge features
     src: np.ndarray  # (E,) local node index
     dst: np.ndarray  # (E,)
-    node_x: np.ndarray  # (N, NODE_DIM)
+    node_x: np.ndarray  # (N, NODE_DIM): [abs(4) | rel(4)], see NODE_MODES
 
     @property
     def n_edges(self) -> int:
@@ -52,15 +56,17 @@ def build_snapshot(
     s, t = inv[:e].astype(np.int64), inv[e:].astype(np.int64)
     n = len(nodes)
     flows = np.expm1(obs[:, LOGN_COL].astype(np.float64) * 10.0).clip(min=0.0)
-    node_x = np.stack(
-        [
-            np.log1p(np.bincount(s, minlength=n)),
-            np.log1p(np.bincount(t, minlength=n)),
-            np.log1p(np.bincount(s, weights=flows, minlength=n)),
-            np.log1p(np.bincount(t, weights=flows, minlength=n)),
-        ],
-        axis=1,
-    ).astype(np.float32) / _NODE_SCALE
+    out_d = np.bincount(s, minlength=n).astype(np.float64)
+    in_d = np.bincount(t, minlength=n).astype(np.float64)
+    out_f = np.bincount(s, weights=flows, minlength=n)
+    in_f = np.bincount(t, weights=flows, minlength=n)
+    total_f = max(float(flows.sum()), 1.0)
+    abs_x = np.log1p(np.stack([out_d, in_d, out_f, in_f], axis=1)).astype(np.float32)
+    abs_x /= _NODE_SCALE
+    rel_x = np.log1p(
+        np.stack([out_d * n / e, in_d * n / e, out_f * n / total_f, in_f * n / total_f], axis=1)
+    ).astype(np.float32) / 4.0
+    node_x = np.concatenate([abs_x, rel_x], axis=1)
     x = (obs[:, keep] if keep is not None else obs).astype(np.float32)
     return Snapshot(x, s, t, node_x)
 

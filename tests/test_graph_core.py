@@ -99,3 +99,23 @@ def test_graph_supervised_trainer_and_threshold_policy_end_to_end(world):
     pol = GraphThresholdPolicy(sc.score, thr, 2, keep)
     rep = evaluate_loaded_runs(pol, runs["val"], env_cfg=cfg, min_group_flows=50)
     assert rep["binary"]["tpr"] > 0.8 and rep["binary"]["fpr"] < 0.3
+
+
+def test_relative_node_features_are_scale_free_but_absolute_ones_are_not():
+    flows = [3, 5, 1]
+    src, dst = np.array([10, 10, 20]), np.array([20, 30, 30])
+    one = build_snapshot(_obs(flows), src, dst)
+
+    def rows(sn, cols):
+        return np.unique(np.round(sn.node_x[:, cols], 3), axis=0)
+
+    # (1) two disjoint copies of the window = a network twice as large: same relative features
+    two = build_snapshot(
+        _obs(flows * 2), np.concatenate([src, src + 100]), np.concatenate([dst, dst + 100])
+    )
+    assert two.n_nodes == 2 * one.n_nodes
+    assert np.allclose(rows(one, slice(4, 8)), rows(two, slice(4, 8)), atol=2e-3)
+    # (2) multiplying every flow count by 10: relative flow features unchanged, absolute change
+    big = build_snapshot(_obs([30, 50, 10]), src, dst)
+    assert np.allclose(rows(one, slice(6, 8)), rows(big, slice(6, 8)), atol=2e-3)
+    assert not np.allclose(rows(one, slice(2, 4)), rows(big, slice(2, 4)), atol=1e-2)

@@ -11,6 +11,7 @@ isolate the graph encoder and the replay strategy):
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -63,6 +64,7 @@ def run_dqn(
     if variant not in VARIANTS:
         raise ValueError(f"variant must be one of {sorted(VARIANTS)}")
     seed_everything(seed)
+    t_start = time.perf_counter()
     tc = train_cfg or TrainConfig()
     tc = TrainConfig(**{**tc.to_dict(), "double": VARIANTS[variant]["double"]})
     dev = resolve_device(device)
@@ -102,12 +104,14 @@ def run_dqn(
 
     thr = q_threshold_flat(learner.q_values, data.runs("val"), keep, env_cfg, fpr_target, seed)
     log(f"  calibrated threshold on attack_score(Q) = {thr:.4f} (source-val FPR {fpr_target})")
+    train_min = (time.perf_counter() - t_start) / 60.0  # training + validation + calibration
     policies = {
         "argmax": (QPolicy(learner.q_values, keep, eps=0.0), f"{variant}-mlp"),
         "cal": (QThresholdPolicy(learner.q_values, thr, keep), f"{variant}-mlp-cal"),
     }
     out = {}
     for key, (policy, model) in policies.items():
+        t_eval = time.perf_counter()
         results = []
         for pair in pairs:
             log(f"  [{key}] evaluating {source} -> {pair['target']} ({pair['eval_set']})")
@@ -117,6 +121,8 @@ def run_dqn(
                     run_stride=eval_stride,
                 )  # fmt: skip
             )
+        eval_min = (time.perf_counter() - t_eval) / 60.0
+        log(f"  [{key}] timing: train {train_min:.1f} min, evaluation {eval_min:.1f} min")
         out[key] = {
             "meta": {
                 "kind": "rl_env",
@@ -136,6 +142,7 @@ def run_dqn(
                         "fp_cost": fp_cost},
                 "reward": vars(env_cfg.reward) | {"action_cost": list(env_cfg.reward.action_cost)},
                 "eval_stride": eval_stride,
+                "timing": {"train_minutes": train_min, "eval_minutes": eval_min},
             },
             "history": history,
             "pairs": results,

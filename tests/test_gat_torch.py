@@ -79,3 +79,33 @@ def test_scorer_overfits_a_tiny_batch_and_roundtrips_state():
     sc2 = GraphScorer(5, NODE_DIM, hidden=16, heads=2, layers=1)
     sc2.load(sc.state())
     assert np.allclose(sc2.score(s), p, atol=1e-5)
+
+
+def test_zeroed_node_features_make_output_independent_of_node_inputs():
+    torch.manual_seed(0)
+    rng = np.random.default_rng(3)
+    s = _snap(rng)
+    g = collate([s])
+    t = lambda a: torch.tensor(a)  # noqa: E731
+    net = EdgeGAT(5, NODE_DIM, hidden=16, heads=2, layers=2, node_mode="none").eval()
+    a = net(t(g.x), t(g.node_x), t(g.src), t(g.dst))
+    b = net(t(g.x), t(g.node_x) + 3.0, t(g.src), t(g.dst))
+    assert torch.allclose(a, b)
+
+
+def test_node_modes_select_columns():
+    torch.manual_seed(0)
+    rng = np.random.default_rng(4)
+    s = _snap(rng)
+    g = collate([s])
+    t = lambda a: torch.tensor(a)  # noqa: E731
+    rel = EdgeGAT(5, NODE_DIM, hidden=16, heads=2, layers=1, node_mode="rel").eval()
+    nx = g.node_x.copy()
+    nx[:, :4] += 2.0  # perturb abs columns only
+    a = rel(t(g.x), t(g.node_x), t(g.src), t(g.dst))
+    b = rel(t(g.x), t(nx), t(g.src), t(g.dst))
+    assert torch.allclose(a, b)  # "rel" ignores the abs columns
+    ab = EdgeGAT(5, NODE_DIM, hidden=16, heads=2, layers=1, node_mode="abs").eval()
+    c = ab(t(g.x), t(g.node_x), t(g.src), t(g.dst))
+    d = ab(t(g.x), t(nx), t(g.src), t(g.dst))
+    assert not torch.allclose(c, d)

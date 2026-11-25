@@ -37,6 +37,8 @@ def main() -> int:
     ap.add_argument("--tag", default="")
     d = TrainConfig(epochs=6, learn_start=3_000, buffer_capacity=150_000, updates_per_window=1)
     ap.add_argument("--layers", type=int, default=2, help="0 = no message passing")
+    ap.add_argument("--node-mode", default="abs", choices=["abs", "rel", "both", "none"],
+                    help="node features: absolute, window-relative (scale-free), both, none")
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--windows-per-update", type=int, default=8)
@@ -68,6 +70,7 @@ def main() -> int:
         out = run_graph_dqn(
             cfg.paths.data_processed, args.source, seed, layers=args.layers, hidden=args.hidden,
             heads=args.heads, lr=args.lr, tau=args.tau, windows_per_update=args.windows_per_update,
+            node_mode=args.node_mode,
             train_cfg=tc, drop_groups=tuple(args.drop_groups), keep_groups=tuple(args.keep_groups),
             fp_cost=args.fp_cost, fpr_target=args.fpr_target, val_stride=args.val_stride,
             eval_stride=args.eval_stride, targets=args.targets, tag=args.tag,

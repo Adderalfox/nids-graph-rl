@@ -14,6 +14,7 @@ false-positive budget (never from target data). Alerting uses inspect or block.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -111,6 +112,7 @@ def run_pair_baseline(
 
     root = Path(root)
     seed_everything(seed)
+    t_start = time.perf_counter()
     keep = obs_keep_indices(drop_groups, keep_groups)
     data = SourceData(root, source)
     env_cfg = source_env_cfg(data.plan, inspect_windows, block_windows)
@@ -148,10 +150,12 @@ def run_pair_baseline(
     def score_fn(obs: np.ndarray) -> np.ndarray:
         return est.predict_proba(obs)[:, 1]
 
+    train_min = (time.perf_counter() - t_start) / 60.0  # collection + fit + threshold
     out = {}
     for name, action in (("inspect", INSPECT), ("block", BLOCK)):
         if name not in alert_actions:
             continue
+        t_eval = time.perf_counter()
         policy = ThresholdPolicy(score_fn, thr, action, keep)
         val = evaluate_loaded_runs(
             policy, data.runs("val"), env_cfg=env_cfg, min_group_flows=min_group_flows
@@ -165,6 +169,8 @@ def run_pair_baseline(
                     run_stride=eval_stride,
                 )  # fmt: skip
             )
+        eval_min = (time.perf_counter() - t_eval) / 60.0
+        log(f"  [{name}] timing: train {train_min:.1f} min, evaluation {eval_min:.1f} min")
         out[name] = {
             "meta": {
                 "kind": "rl_env",
@@ -181,6 +187,7 @@ def run_pair_baseline(
                 "n_obs_features": len(keep),
                 "env": {"inspect_windows": inspect_windows, "block_windows": block_windows},
                 "eval_stride": eval_stride,
+                "timing": {"train_minutes": train_min, "eval_minutes": eval_min},
             },
             "val": {k: val[k] for k in ("binary", "ranking", "response")},
             "pairs": res,

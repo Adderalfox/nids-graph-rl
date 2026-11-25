@@ -40,6 +40,13 @@ def test_pair_baseline_runs_end_to_end_and_feeds_report(world, tmp_path):
         d.mkdir(parents=True)
         (d / "results.json").write_text(json.dumps(res), encoding="utf-8")
     df = collect_results(runs, kind="rl_env")
+    for res in out.values():
+        t = res["meta"]["timing"]
+        assert t["train_minutes"] > 0 and t["eval_minutes"] > 0
+    from nidsrl.eval.report import timing_markdown
+
+    tm = timing_markdown(df)
+    assert "hgb-pair-block" in tm and "hgb-pair-inspect" in tm and "train min" in tm
     s = summarize(df)
     assert {"prevented_mean", "collateral_mean"} <= set(s.columns)
     assert set(s["model"]) == {"hgb-pair-inspect", "hgb-pair-block"}

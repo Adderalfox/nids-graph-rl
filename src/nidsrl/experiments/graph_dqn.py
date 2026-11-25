@@ -8,6 +8,7 @@ Reports the raw argmax policy and the source-val-calibrated operating point.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,7 @@ def run_graph_dqn(
     lr: float = 3e-4,
     tau: float = 0.005,
     windows_per_update: int = 8,
+    node_mode: str = "abs",
     train_cfg: TrainConfig | None = None,
     drop_groups: tuple[str, ...] = (),
     keep_groups: tuple[str, ...] = (),
@@ -55,13 +57,16 @@ def run_graph_dqn(
 
     root = Path(root)
     seed_everything(seed)
+    t_start = time.perf_counter()
     tc = train_cfg or TrainConfig()
     keep = obs_keep_indices(drop_groups, keep_groups)
     data = SourceData(root, source)
     env_cfg = source_env_cfg(data.plan, inspect_windows, block_windows, fp_cost)
     pairs = source_pairs(root, source, targets)
     dev = resolve_device(device)
-    learner = TorchGraphLearner(len(keep), hidden, heads, layers, True, lr, tau, device=dev)
+    learner = TorchGraphLearner(
+        len(keep), hidden, heads, layers, True, lr, tau, device=dev, node_mode=node_mode
+    )
     val_runs = data.runs("val", val_stride)
     best: dict[str, Any] = {}
     name = "edgemlp" if layers == 0 else f"gat{layers}"
@@ -91,12 +96,14 @@ def run_graph_dqn(
     ]
     thr = q_threshold_graph(learner.q_snapshot, val_snaps, fpr_target)
     log(f"  calibrated threshold on attack_score(Q) = {thr:.4f} (source-val FPR {fpr_target})")
+    train_min = (time.perf_counter() - t_start) / 60.0  # training + validation + calibration
     policies = {
         "argmax": (GraphQPolicy(learner.q_snapshot, keep, eps=0.0), f"{name}-d3qn"),
         "cal": (GraphQThresholdPolicy(learner.q_snapshot, thr, keep), f"{name}-d3qn-cal"),
     }
     out = {}
     for key, (policy, model) in policies.items():
+        t_eval = time.perf_counter()
         results = []
         for pair in pairs:
             log(f"  [{key}] evaluating {source} -> {pair['target']} ({pair['eval_set']})")
@@ -106,17 +113,21 @@ def run_graph_dqn(
                     run_stride=eval_stride,
                 )  # fmt: skip
             )
+        eval_min = (time.perf_counter() - t_eval) / 60.0
+        log(f"  [{key}] timing: train {train_min:.1f} min, evaluation {eval_min:.1f} min")
         out[key] = {
             "meta": {
                 "kind": "rl_env", "model": model,
                 "variant": ablation_tag(drop_groups, keep_groups, tag),
                 "source": source, "seed": seed, "best_epoch": best.get("epoch"),
                 "threshold": thr if key == "cal" else None, "fpr_target": fpr_target,
-                "layers": layers, "hidden": hidden, "heads": heads, "lr": lr, "tau": tau,
+                "layers": layers, "node_mode": node_mode, "hidden": hidden, "heads": heads,
+                "lr": lr, "tau": tau,
                 "windows_per_update": windows_per_update, "train": tc.to_dict(),
                 "env": {"inspect_windows": inspect_windows, "block_windows": block_windows,
                         "fp_cost": fp_cost},
                 "n_obs_features": len(keep), "eval_stride": eval_stride,
+                "timing": {"train_minutes": train_min, "eval_minutes": eval_min},
             },
             "history": history,
             "pairs": results,

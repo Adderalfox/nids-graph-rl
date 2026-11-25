@@ -30,6 +30,7 @@ def main() -> int:
     ap.add_argument("--keep-groups", nargs="*", default=[], choices=GROUP_CHOICES)
     ap.add_argument("--tag", default="")
     ap.add_argument("--layers", type=int, default=2, help="0 = no message passing")
+    ap.add_argument("--node-mode", default="abs", choices=["abs", "rel", "both", "none"])
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--heads", type=int, default=4)
     ap.add_argument("--lr", type=float, default=1e-3)
@@ -49,7 +50,7 @@ def main() -> int:
             windows_per_batch=args.windows_per_batch, patience=args.patience,
             drop_groups=tuple(args.drop_groups), keep_groups=tuple(args.keep_groups),
             fpr_target=args.fpr_target, eval_stride=args.eval_stride, targets=args.targets,
-            tag=args.tag, device=cfg.project.device,
+            tag=args.tag, device=cfg.project.device, node_mode=args.node_mode,
         )  # fmt: skip
         for name, result in out.items():
             m = result["meta"]

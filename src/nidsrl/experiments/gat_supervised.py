@@ -11,6 +11,7 @@ flow-weighted FPR budget (fallback p=0.5 if saturated). No target data is used b
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,6 +167,7 @@ def run_gat_supervised(
     min_group_flows: int = 500,
     tag: str = "",
     device: str = "auto",
+    node_mode: str = "abs",
     log: Callable[[str], None] = print,
 ) -> dict[str, dict[str, Any]]:
     from nidsrl.graph.snapshot import NODE_DIM
@@ -174,6 +176,7 @@ def run_gat_supervised(
 
     root = Path(root)
     seed_everything(seed)
+    t_start = time.perf_counter()
     keep = obs_keep_indices(drop_groups, keep_groups)
     data = SourceData(root, source)
     env_cfg: EnvConfig = source_env_cfg(data.plan, inspect_windows, block_windows)
@@ -191,7 +194,9 @@ def run_gat_supervised(
     log(f"[gat{layers}-sup/{source}/s{seed}] train_runs={len(train_ids)} val_runs={len(val_ids)}")
     val_runs = [val_cache.get(i) for i in val_ids]
 
-    scorer = GraphScorer(len(keep), NODE_DIM, hidden, heads, layers, lr, resolve_device(device))
+    scorer = GraphScorer(
+        len(keep), NODE_DIM, hidden, heads, layers, lr, resolve_device(device), node_mode
+    )
     hist = train_graph_supervised(
         scorer, train_ids, train_cache.get, val_runs, ua, ub, epochs=epochs,
         windows_per_batch=windows_per_batch, patience=patience, seed=seed, log=log,
@@ -200,8 +205,10 @@ def run_gat_supervised(
     log(f"  threshold={thr:.5f} (val FPR-quantile {q:.6f})")
 
     name = "edgemlp" if layers == 0 else f"gat{layers}"
+    train_min = (time.perf_counter() - t_start) / 60.0  # data prep + training + threshold
     out = {}
     for action_name, action in (("inspect", INSPECT), ("block", BLOCK)):
+        t_eval = time.perf_counter()
         policy = GraphThresholdPolicy(scorer.score, thr, action, keep)
         val = evaluate_loaded_runs(
             policy, data.runs("val"), env_cfg=env_cfg, min_group_flows=min_group_flows
@@ -215,6 +222,8 @@ def run_gat_supervised(
                     run_stride=eval_stride,
                 )  # fmt: skip
             )
+        eval_min = (time.perf_counter() - t_eval) / 60.0
+        log(f"  [{action_name}] timing: train {train_min:.1f} min, evaluation {eval_min:.1f} min")
         out[action_name] = {
             "meta": {
                 "kind": "rl_env",
@@ -226,12 +235,14 @@ def run_gat_supervised(
                 "threshold_fpr_quantile": q,
                 "fpr_target": fpr_target,
                 "layers": layers,
+                "node_mode": node_mode,
                 "hidden": hidden,
                 "heads": heads,
                 "lr": lr,
                 "epochs_run": len(hist),
                 "n_obs_features": len(keep),
                 "eval_stride": eval_stride,
+                "timing": {"train_minutes": train_min, "eval_minutes": eval_min},
             },
             "history": hist,
             "val": {k: val[k] for k in ("binary", "ranking", "response")},
