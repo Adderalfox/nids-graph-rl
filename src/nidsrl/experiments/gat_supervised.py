@@ -20,7 +20,7 @@ from typing import Any, Protocol
 import numpy as np
 
 from nidsrl.experiments.pair_baseline import weighted_threshold_at_fpr
-from nidsrl.experiments.rl_common import SourceData, ablation_tag, source_env_cfg, source_pairs
+from nidsrl.experiments.rl_common import ablation_tag, make_data, source_env_cfg, source_pairs
 from nidsrl.graph.snapshot import GraphBatch, Snapshot, build_snapshot, collate
 from nidsrl.rl.env import BLOCK, INSPECT, EnvConfig, HostPairEnv
 from nidsrl.rl.obs import obs_keep_indices
@@ -178,7 +178,7 @@ def run_gat_supervised(
     seed_everything(seed)
     t_start = time.perf_counter()
     keep = obs_keep_indices(drop_groups, keep_groups)
-    data = SourceData(root, source)
+    data = make_data(root, source)
     env_cfg: EnvConfig = source_env_cfg(data.plan, inspect_windows, block_windows)
     ua, ub = env_cfg.reward.u_a, env_cfg.reward.u_b
     pairs = source_pairs(root, source, targets)

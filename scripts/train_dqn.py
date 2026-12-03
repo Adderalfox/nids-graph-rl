@@ -28,10 +28,12 @@ from nidsrl.utils.runs import create_run_dir
 
 GROUP_CHOICES = [*sorted(FEATURE_GROUPS), "flowcount"]
 
+SOURCE_CHOICES = ["unsw", "cic", "ton", "lodo_unsw", "lodo_cic", "lodo_ton", "lodo_none"]
+
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--source", required=True, choices=["unsw", "cic", "ton"])
+    ap.add_argument("--source", required=True, choices=SOURCE_CHOICES)
     ap.add_argument("--seeds", nargs="+", type=int, default=[0])
     ap.add_argument("--variant", choices=sorted(VARIANTS), default="d3qn")
     ap.add_argument("--drop-groups", nargs="*", default=[], choices=GROUP_CHOICES)

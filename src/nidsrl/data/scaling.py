@@ -60,6 +60,35 @@ def fit_scaler(dataset_dir: str | Path, plan: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def pool_scalers(scalers: list[dict[str, Any]], equal_weight: bool = True) -> dict[str, Any]:
+    """Combine per-dataset scalers into one (exact mixture mean/variance, no data re-read).
+
+    equal_weight=True gives every dataset the same weight (a 17M-flow dataset must not dominate
+    a 1.5M-flow one); False weights by flow count. Uses SOURCE train statistics only.
+    """
+    if not scalers:
+        raise ValueError("Need at least one scaler")
+    cols = scalers[0]["columns"]
+    if any(s["columns"] != cols for s in scalers):
+        raise ValueError("Scalers were fit on different columns")
+    w = np.array([1.0 if equal_weight else float(s["n_flows"]) for s in scalers])
+    w = w / w.sum()
+    means = np.array([s["mean"] for s in scalers], dtype=np.float64)
+    stds = np.array([s["std"] for s in scalers], dtype=np.float64)
+    mean = (w[:, None] * means).sum(axis=0)
+    var = (w[:, None] * (stds**2 + (means - mean) ** 2)).sum(axis=0)
+    std = np.sqrt(var)
+    std = np.where(std < STD_FLOOR, 1.0, std)
+    return {
+        "columns": list(cols),
+        "mean": mean.tolist(),
+        "std": std.tolist(),
+        "n_flows": int(sum(s["n_flows"] for s in scalers)),
+        "clip": scalers[0].get("clip", DEFAULT_CLIP),
+        "equal_weight": equal_weight,
+    }
+
+
 def apply_scaler(features: pd.DataFrame, scaler: dict[str, Any]) -> pd.DataFrame:
     """Return a copy with continuous columns standardized and clipped."""
     out = features.copy()

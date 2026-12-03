@@ -14,11 +14,16 @@ from nidsrl.rl.trainer import RunCache
 
 
 def source_pairs(root: Path, source: str, targets: list[str] | None) -> list[dict[str, Any]]:
-    protocol = json.loads((root / "protocol.json").read_text(encoding="utf-8"))
+    """Protocol pairs of a single source, or of a multi-source configuration (name 'lodo_*')."""
+    if source.startswith("lodo_"):
+        lodo = json.loads((root / "protocol_lodo.json").read_text(encoding="utf-8"))
+        if source not in lodo["configs"]:
+            raise ValueError(f"Unknown multi-source configuration {source!r}")
+        cand = lodo["configs"][source]["pairs"]
+    else:
+        cand = json.loads((root / "protocol.json").read_text(encoding="utf-8"))["pairs"]
     pairs = [
-        p
-        for p in protocol["pairs"]
-        if p["source"] == source and (targets is None or p["target"] in targets)
+        p for p in cand if p["source"] == source and (targets is None or p["target"] in targets)
     ]
     if not pairs:
         raise ValueError(f"No protocol pairs for source {source!r}")
@@ -86,3 +91,58 @@ def format_pair(p: dict[str, Any]) -> str:
     line = f"{head} macroF1={vals[0]:.3f} TPR={vals[1]:.3f} FPR={vals[2]:.4f} AUC={vals[3]:.3f}"
     pv, cl = rs["prevented_attack_share"], rs["collateral_benign_share"]
     return line + (f" prevented={pv:.3f} collateral={cl:.3f}" if None not in (pv, cl) else "")
+
+
+class MultiSourceData:
+    """Several source datasets as one training pool (same interface as SourceData).
+
+    Runs of all sources are indexed 0..K-1 and shuffled together by the trainers. One pooled scaler
+    (`scalers/<name>.json`, from `scripts/make_lodo.py`) normalises every dataset, including the
+    held-out one at test time. `plan` is a pseudo-plan whose attack rate is the mean over the
+    sources, so the reward's class weights treat each dataset equally.
+    """
+
+    def __init__(self, root: Path, name: str, train_bytes: int = 4 * 2**30) -> None:
+        lodo = json.loads((root / "protocol_lodo.json").read_text(encoding="utf-8"))
+        self.root, self.name = root, name
+        self.sources: list[str] = lodo["configs"][name]["sources"]
+        self.plans = {s: load_plan(root / "splits" / f"{s}.json") for s in self.sources}
+        self.scaler = load_scaler(root / "scalers" / f"{name}.json")
+        self._items = {
+            split: [
+                (s, rid)
+                for s in self.sources
+                for rid in run_ids(root / s, self.plans[s], split)
+            ]
+            for split in ("train", "val")
+        }
+        rates = [
+            p["stats"]["train"]["attacks"] / max(p["stats"]["train"]["flows"], 1)
+            for p in self.plans.values()
+        ]
+        mean_rate = float(sum(rates) / len(rates))
+        self.plan = {
+            "stats": {"train": {"flows": 10**6, "attacks": int(round(10**6 * mean_rate))}}
+        }
+        self._caches = {
+            s: RunCache(lambda i, s=s: self.load_uncached(s, i), b)
+            for s, b in (("train", train_bytes), ("val", 2 * 2**30))
+        }
+
+    def load_uncached(self, split: str, idx: int) -> RunData:
+        src, rid = self._items[split][idx]
+        return load_run(self.root / src, self.plans[src], split, rid, self.scaler)
+
+    def ids(self, split: str) -> list[int]:
+        return list(range(len(self._items[split])))
+
+    def runs(self, split: str, stride: int = 1) -> list[RunData]:
+        return [self._caches[split].get(i) for i in self.ids(split)[::stride]]
+
+    def get(self, split: str):
+        return self._caches[split].get
+
+
+def make_data(root: Path, source: str):
+    """SourceData for a dataset name, MultiSourceData for a 'lodo_*' configuration."""
+    return MultiSourceData(root, source) if source.startswith("lodo_") else SourceData(root, source)

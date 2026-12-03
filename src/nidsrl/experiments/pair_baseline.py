@@ -21,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from nidsrl.experiments.rl_common import SourceData, ablation_tag, source_env_cfg, source_pairs
+from nidsrl.experiments.rl_common import ablation_tag, make_data, source_env_cfg, source_pairs
 from nidsrl.rl.env import BLOCK, INSPECT, OBS_DIM, EnvConfig, HostPairEnv
 from nidsrl.rl.obs import obs_keep_indices
 from nidsrl.rl.policy import ThresholdPolicy
@@ -114,7 +114,7 @@ def run_pair_baseline(
     seed_everything(seed)
     t_start = time.perf_counter()
     keep = obs_keep_indices(drop_groups, keep_groups)
-    data = SourceData(root, source)
+    data = make_data(root, source)
     env_cfg = source_env_cfg(data.plan, inspect_windows, block_windows)
     ua, ub = env_cfg.reward.u_a, env_cfg.reward.u_b
     pairs = source_pairs(root, source, targets)

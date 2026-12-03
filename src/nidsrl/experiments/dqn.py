@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from nidsrl.experiments.calibration import q_threshold_flat
-from nidsrl.experiments.rl_common import SourceData, ablation_tag, source_env_cfg, source_pairs
+from nidsrl.experiments.rl_common import ablation_tag, make_data, source_env_cfg, source_pairs
 from nidsrl.rl.env import HostPairEnv
 from nidsrl.rl.obs import obs_keep_indices
 from nidsrl.rl.policy import QPolicy, QThresholdPolicy
@@ -69,7 +69,7 @@ def run_dqn(
     tc = TrainConfig(**{**tc.to_dict(), "double": VARIANTS[variant]["double"]})
     dev = resolve_device(device)
     keep = obs_keep_indices(drop_groups, keep_groups)
-    data = SourceData(root, source)
+    data = make_data(root, source)
     env_cfg = source_env_cfg(data.plan, inspect_windows, block_windows, fp_cost)
     pairs = source_pairs(root, source, targets)
     learner = TorchLearner(

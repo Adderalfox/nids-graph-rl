@@ -57,3 +57,42 @@ def build_protocol(
         "min_group_flows": min_group_flows,
         "pairs": pairs,
     }
+
+
+def build_multisource_pairs(
+    name: str,
+    sources: tuple[str, ...] | list[str],
+    plans: dict[str, dict[str, Any]],
+    min_group_flows: int = 500,
+) -> list[dict[str, Any]]:
+    """Evaluations for ONE model trained on several source datasets together.
+
+    Training groups = union over the training sources. Sources are evaluated on their own TEST
+    rows (in-dataset reference); every other dataset is evaluated on all its rows (zero-shot).
+    """
+    totals: dict[str, int] = {}
+    for s in sources:
+        if plans[s]["role"] != "source":
+            raise ValueError(f"{s!r} is target-only and cannot be a training source")
+        for g, c in plans[s]["stats"]["train"]["groups"].items():
+            totals[g] = totals.get(g, 0) + c
+    src_groups = {g for g, c in totals.items() if c >= min_group_flows}
+    pairs = []
+    for t, plan in plans.items():
+        eval_set = "test" if t in sources else "all"
+        stats = plan["stats"][eval_set]
+        tgt_groups = {g for g, c in stats["groups"].items() if c >= min_group_flows}
+        pairs.append(
+            {
+                "source": name,
+                "sources": list(sources),
+                "target": t,
+                "kind": "in_dataset" if t in sources else "transfer",
+                "eval_set": eval_set,
+                "eval_flows": stats["flows"],
+                "eval_attack_rate": stats["attack_rate"],
+                "shared_groups": sorted(src_groups & tgt_groups),
+                "unseen_groups": sorted(tgt_groups - src_groups),
+            }
+        )
+    return pairs

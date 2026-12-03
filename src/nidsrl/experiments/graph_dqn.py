@@ -15,7 +15,7 @@ from typing import Any
 
 from nidsrl.experiments.calibration import q_threshold_graph
 from nidsrl.experiments.gat_supervised import collect_snap_run
-from nidsrl.experiments.rl_common import SourceData, ablation_tag, source_env_cfg, source_pairs
+from nidsrl.experiments.rl_common import ablation_tag, make_data, source_env_cfg, source_pairs
 from nidsrl.rl.env import HostPairEnv
 from nidsrl.rl.graph_trainer import train_graph_dqn
 from nidsrl.rl.obs import obs_keep_indices
@@ -60,7 +60,7 @@ def run_graph_dqn(
     t_start = time.perf_counter()
     tc = train_cfg or TrainConfig()
     keep = obs_keep_indices(drop_groups, keep_groups)
-    data = SourceData(root, source)
+    data = make_data(root, source)
     env_cfg = source_env_cfg(data.plan, inspect_windows, block_windows, fp_cost)
     pairs = source_pairs(root, source, targets)
     dev = resolve_device(device)

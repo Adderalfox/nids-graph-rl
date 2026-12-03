@@ -4,31 +4,31 @@
 
 | model | source | runs | train min | eval min |
 |---|---|---|---|---|
-| d3qn-mlp-cal-no_host_fingerprint_full | ton | 1 | - | - |
+| d3qn-mlp-cal-no_host_fingerprint_full | ton | 3 | 14.2±0.1 | 0.3±0.0 |
 | d3qn-mlp-cal-no_host_fingerprint_quick | ton | 3 | - | - |
 | d3qn-mlp-no_host_fingerprint | ton | 1 | - | - |
 | d3qn-mlp-no_host_fingerprint | unsw | 1 | - | - |
-| d3qn-mlp-no_host_fingerprint_full | ton | 1 | - | - |
+| d3qn-mlp-no_host_fingerprint_full | ton | 3 | 14.2±0.1 | 0.3±0.0 |
 | d3qn-mlp-no_host_fingerprint_quick | ton | 3 | - | - |
 | edgemlp-d3qn-cal-no_host_fingerprint_full_nomp | ton | 1 | - | - |
-| edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp | ton | 1 | 11.8±0.0 | 0.4±0.0 |
+| edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp | ton | 3 | 8.8±2.1 | 0.3±0.1 |
 | edgemlp-d3qn-cal-no_host_fingerprint_quick_nomp | ton | 3 | - | - |
 | edgemlp-d3qn-cal-no_host_fingerprint_quick_rel_nomp | ton | 3 | 1.8±0.2 | 0.4±0.1 |
 | edgemlp-d3qn-no_host_fingerprint_full_nomp | ton | 1 | - | - |
-| edgemlp-d3qn-no_host_fingerprint_full_rel_nomp | ton | 1 | 11.8±0.0 | 0.3±0.0 |
+| edgemlp-d3qn-no_host_fingerprint_full_rel_nomp | ton | 3 | 8.8±2.1 | 0.3±0.0 |
 | edgemlp-d3qn-no_host_fingerprint_quick_nomp | ton | 3 | - | - |
 | edgemlp-d3qn-no_host_fingerprint_quick_rel_nomp | ton | 3 | 1.8±0.2 | 0.4±0.1 |
 | edgemlp-sup-block-no_host_fingerprint_nomp | ton | 1 | - | - |
 | edgemlp-sup-inspect-no_host_fingerprint_nomp | ton | 1 | - | - |
 | gat2-d3qn-cal-no_host_fingerprint | ton | 1 | - | - |
 | gat2-d3qn-cal-no_host_fingerprint_full | ton | 1 | - | - |
-| gat2-d3qn-cal-no_host_fingerprint_full_rel | ton | 1 | 31.7±0.0 | 1.0±0.0 |
+| gat2-d3qn-cal-no_host_fingerprint_full_rel | ton | 2 | 31.1±0.5 | 0.8±0.2 |
 | gat2-d3qn-cal-no_host_fingerprint_quick | ton | 3 | - | - |
 | gat2-d3qn-cal-no_host_fingerprint_quick_nonode | ton | 3 | - | - |
 | gat2-d3qn-cal-no_host_fingerprint_quick_rel | ton | 3 | 4.1±1.3 | 0.5±0.1 |
 | gat2-d3qn-no_host_fingerprint | ton | 1 | - | - |
 | gat2-d3qn-no_host_fingerprint_full | ton | 1 | - | - |
-| gat2-d3qn-no_host_fingerprint_full_rel | ton | 1 | 31.7±0.0 | 1.1±0.0 |
+| gat2-d3qn-no_host_fingerprint_full_rel | ton | 2 | 31.1±0.5 | 0.8±0.3 |
 | gat2-d3qn-no_host_fingerprint_quick | ton | 3 | - | - |
 | gat2-d3qn-no_host_fingerprint_quick_nonode | ton | 3 | - | - |
 | gat2-d3qn-no_host_fingerprint_quick_rel | ton | 3 | 4.1±1.3 | 0.5±0.1 |
@@ -59,43 +59,43 @@
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.113 | 0.880 | 0.934 | 0.485 |
+| ton | 0.040±0.052 | 0.654±0.163 | 0.903±0.039 | 0.486±0.001 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_full: roc_auc
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.793 | 0.760 | 0.991 | 0.338 |
+| ton | 0.396±0.296 | 0.772±0.108 | 0.989±0.002 | 0.402±0.108 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_full: tpr_at_fpr_1pct
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.561 | 0.643 | 0.748 | 0.003 |
+| ton | 0.258±0.228 | 0.447±0.277 | 0.670±0.057 | 0.042±0.057 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_full: fpr
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.000 | 0.011 | 0.004 |
+| ton | 0.000±0.000 | 0.000±0.000 | 0.011±0.002 | 0.001±0.002 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_full: unseen_detection_rate
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | - | - | - | 0.000 |
+| ton | - | - | - | 0.000±0.000 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_full: prevented
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.064 | 0.294 | 0.370 | 0.000 |
+| ton | 0.021±0.030 | 0.124±0.122 | 0.331±0.047 | 0.000±0.000 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_full: collateral
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.000 | 0.004 | 0.000 |
+| ton | 0.000±0.000 | 0.000±0.000 | 0.004±0.001 | 0.000±0.000 |
 
 ## d3qn-mlp-cal-no_host_fingerprint_quick: macro_f1
 
@@ -192,43 +192,43 @@
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.448 | 0.571 | 0.708 | 0.239 |
+| ton | 0.238±0.171 | 0.609±0.091 | 0.685±0.048 | 0.294±0.105 |
 
 ## d3qn-mlp-no_host_fingerprint_full: roc_auc
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.849 | 0.748 | 0.987 | 0.320 |
+| ton | 0.426±0.315 | 0.774±0.117 | 0.983±0.003 | 0.377±0.074 |
 
 ## d3qn-mlp-no_host_fingerprint_full: tpr_at_fpr_1pct
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.530 | 0.644 | 0.779 | 0.004 |
+| ton | 0.239±0.217 | 0.409±0.284 | 0.673±0.107 | 0.044±0.059 |
 
 ## d3qn-mlp-no_host_fingerprint_full: fpr
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.213 | 0.270 | 0.226 | 0.722 |
+| ton | 0.192±0.040 | 0.254±0.082 | 0.256±0.060 | 0.610±0.209 |
 
 ## d3qn-mlp-no_host_fingerprint_full: unseen_detection_rate
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | - | - | - | 0.372 |
+| ton | - | - | - | 0.392±0.090 |
 
 ## d3qn-mlp-no_host_fingerprint_full: prevented
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.488 | 0.334 | 0.482 | 0.159 |
+| ton | 0.182±0.217 | 0.475±0.100 | 0.480±0.003 | 0.169±0.030 |
 
 ## d3qn-mlp-no_host_fingerprint_full: collateral
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.028 | 0.058 | 0.184 | 0.355 |
+| ton | 0.030±0.004 | 0.071±0.015 | 0.206±0.054 | 0.334±0.056 |
 
 ## d3qn-mlp-no_host_fingerprint_quick: macro_f1
 
@@ -318,43 +318,43 @@
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.048 | 0.490 | 0.930 | 0.482 |
+| ton | 0.026±0.016 | 0.626±0.098 | 0.936±0.006 | 0.484±0.002 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp: roc_auc
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.093 | 0.723 | 0.984 | 0.474 |
+| ton | 0.136±0.093 | 0.750±0.019 | 0.984±0.001 | 0.620±0.107 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp: tpr_at_fpr_1pct
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.063 | 0.021 | 0.754 | 0.000 |
+| ton | 0.059±0.026 | 0.383±0.263 | 0.618±0.097 | 0.095±0.072 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp: fpr
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.000 | 0.015 | 0.017 |
+| ton | 0.000±0.000 | 0.001±0.001 | 0.015±0.001 | 0.006±0.008 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp: unseen_detection_rate
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | - | - | - | 0.000 |
+| ton | - | - | - | 0.000±0.000 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp: prevented
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.017 | 0.008 | 0.369 | 0.000 |
+| ton | 0.008±0.007 | 0.070±0.044 | 0.381±0.010 | 0.000±0.000 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_full_rel_nomp: collateral
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.000 | 0.006 | 0.004 |
+| ton | 0.000±0.000 | 0.000±0.000 | 0.006±0.000 | 0.001±0.002 |
 
 ## edgemlp-d3qn-cal-no_host_fingerprint_quick_nomp: macro_f1
 
@@ -486,43 +486,43 @@
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.083 | 0.668 | 0.547 | 0.399 |
+| ton | 0.085±0.043 | 0.731±0.053 | 0.538±0.145 | 0.515±0.088 |
 
 ## edgemlp-d3qn-no_host_fingerprint_full_rel_nomp: roc_auc
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.096 | 0.734 | 0.964 | 0.424 |
+| ton | 0.153±0.114 | 0.754±0.014 | 0.971±0.010 | 0.601±0.131 |
 
 ## edgemlp-d3qn-no_host_fingerprint_full_rel_nomp: tpr_at_fpr_1pct
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.064 | 0.211 | 0.437 | 0.000 |
+| ton | 0.069±0.038 | 0.494±0.200 | 0.519±0.058 | 0.101±0.074 |
 
 ## edgemlp-d3qn-no_host_fingerprint_full_rel_nomp: fpr
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.100 | 0.145 | 0.443 | 0.395 |
+| ton | 0.084±0.020 | 0.094±0.042 | 0.461±0.203 | 0.168±0.165 |
 
 ## edgemlp-d3qn-no_host_fingerprint_full_rel_nomp: unseen_detection_rate
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | - | - | - | 0.249 |
+| ton | - | - | - | 0.194±0.043 |
 
 ## edgemlp-d3qn-no_host_fingerprint_full_rel_nomp: prevented
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.025 | 0.334 | 0.457 | 0.095 |
+| ton | 0.021±0.007 | 0.325±0.017 | 0.459±0.003 | 0.084±0.014 |
 
 ## edgemlp-d3qn-no_host_fingerprint_full_rel_nomp: collateral
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.028 | 0.029 | 0.346 | 0.124 |
+| ton | 0.012±0.011 | 0.018±0.008 | 0.370±0.169 | 0.067±0.049 |
 
 ## edgemlp-d3qn-no_host_fingerprint_quick_nomp: macro_f1
 
@@ -780,43 +780,43 @@
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.006 | 0.494 | 0.892 | 0.497 |
+| ton | 0.004±0.002 | 0.488±0.006 | 0.919±0.027 | 0.493±0.004 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_full_rel: roc_auc
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.044 | 0.684 | 0.982 | 0.726 |
+| ton | 0.028±0.016 | 0.735±0.051 | 0.982±0.000 | 0.558±0.167 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_full_rel: tpr_at_fpr_1pct
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.035 | 0.048 | 0.703 | 0.335 |
+| ton | 0.019±0.016 | 0.029±0.019 | 0.667±0.036 | 0.171±0.164 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_full_rel: fpr
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.001 | 0.011 | 0.000 |
+| ton | 0.000±0.000 | 0.005±0.004 | 0.013±0.002 | 0.004±0.004 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_full_rel: unseen_detection_rate
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | - | - | - | 0.009 |
+| ton | - | - | - | 0.009±0.001 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_full_rel: prevented
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.007 | 0.304 | 0.005 |
+| ton | 0.000±0.000 | 0.004±0.003 | 0.359±0.054 | 0.004±0.001 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_full_rel: collateral
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.000 | 0.000 | 0.004 | 0.000 |
+| ton | 0.000±0.000 | 0.001±0.001 | 0.005±0.001 | 0.001±0.001 |
 
 ## gat2-d3qn-cal-no_host_fingerprint_quick: macro_f1
 
@@ -1032,43 +1032,43 @@
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.037 | 0.656 | 0.686 | 0.748 |
+| ton | 0.021±0.016 | 0.618±0.038 | 0.569±0.117 | 0.484±0.264 |
 
 ## gat2-d3qn-no_host_fingerprint_full_rel: roc_auc
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.046 | 0.711 | 0.983 | 0.771 |
+| ton | 0.030±0.016 | 0.809±0.097 | 0.983±0.001 | 0.573±0.198 |
 
 ## gat2-d3qn-no_host_fingerprint_full_rel: tpr_at_fpr_1pct
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.036 | 0.133 | 0.676 | 0.453 |
+| ton | 0.020±0.017 | 0.072±0.062 | 0.695±0.019 | 0.231±0.222 |
 
 ## gat2-d3qn-no_host_fingerprint_full_rel: fpr
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.013 | 0.138 | 0.251 | 0.022 |
+| ton | 0.013±0.000 | 0.234±0.097 | 0.418±0.167 | 0.398±0.376 |
 
 ## gat2-d3qn-no_host_fingerprint_full_rel: unseen_detection_rate
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | - | - | - | 0.489 |
+| ton | - | - | - | 0.530±0.041 |
 
 ## gat2-d3qn-no_host_fingerprint_full_rel: prevented
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.002 | 0.235 | 0.459 | 0.219 |
+| ton | 0.002±0.001 | 0.350±0.115 | 0.461±0.003 | 0.234±0.015 |
 
 ## gat2-d3qn-no_host_fingerprint_full_rel: collateral
 
 | source \ target | bot | cic | ton | unsw |
 |---|---|---|---|---|
-| ton | 0.001 | 0.025 | 0.196 | 0.018 |
+| ton | 0.002±0.001 | 0.039±0.014 | 0.336±0.140 | 0.164±0.146 |
 
 ## gat2-d3qn-no_host_fingerprint_quick: macro_f1
 
