@@ -9,7 +9,7 @@ from nidsrl.experiments.gat_supervised import (
     train_graph_supervised,
     val_threshold,
 )
-from nidsrl.graph.snapshot import LOGN_COL, NODE_DIM, build_snapshot, collate
+from nidsrl.graph.snapshot import LOGN_COL, NODE_DIM, PairTemporalHistory, build_snapshot, collate
 from nidsrl.rl.env import OBS_DIM, EnvConfig, HostPairEnv, RewardConfig, class_weights
 from nidsrl.rl.obs import obs_keep_indices
 from nidsrl.rl.policy import GraphThresholdPolicy
@@ -119,3 +119,21 @@ def test_relative_node_features_are_scale_free_but_absolute_ones_are_not():
     big = build_snapshot(_obs([30, 50, 10]), src, dst)
     assert np.allclose(rows(one, slice(6, 8)), rows(big, slice(6, 8)), atol=2e-3)
     assert not np.allclose(rows(one, slice(2, 4)), rows(big, slice(2, 4)), atol=1e-2)
+
+
+def test_pair_temporal_history_is_causal_and_keyed_without_exposing_keys():
+    hist = PairTemporalHistory(window=3)
+    obs0 = np.array([[1.0, 10.0], [2.0, 20.0]], dtype=np.float32)
+    seq0, len0 = hist.build(obs0, np.array([100, 200]), 0)
+    assert len0.tolist() == [1, 1]
+    assert np.allclose(seq0[:, 0, :2], obs0)
+    obs1 = np.array([[3.0, 30.0]], dtype=np.float32)
+    seq1, len1 = hist.build(obs1, np.array([100]), 2)
+    assert len1.tolist() == [2]
+    assert np.allclose(seq1[0, :2, :2], [[1.0, 10.0], [3.0, 30.0]])
+    # The gap feature records two windows between observations, not an absolute timestamp.
+    assert seq1[0, 1, -1] > seq0[0, 0, -1]
+    # A different pair cannot inherit pair 100's history.
+    seq2, len2 = hist.build(np.array([[4.0, 40.0]], np.float32), np.array([300]), 3)
+    assert len2.tolist() == [1]
+    assert np.allclose(seq2[0, 0, :2], [4.0, 40.0])

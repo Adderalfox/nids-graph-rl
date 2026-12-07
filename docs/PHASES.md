@@ -119,3 +119,42 @@
   source-only selection (`scripts/select_features.py`) is optional background, not a blocker.
 - Phase 3a delivered: graph snapshots, EdgeGAT, supervised experiment G (`scripts/train_gat.py`).
 - Next: experiment B = EdgeGAT as the D3QN Q-network (window-snapshot replay).
+
+## Temporal graph extension (implementation update)
+
+The current graph-D3QN path now supports an optional per-host-pair GRU history encoder.
+The default `--temporal-window 1` preserves the existing non-temporal EdgeGAT+D3QN
+architecture. `--temporal-window 4` supplies up to four causally observed feature vectors
+for the same host pair, plus a normalized relative gap feature, to a GRU. The GRU embedding
+is fused with the current edge embedding before the existing GAT message-passing layers and
+Dueling Double-DQN head.
+
+Pair indices are used only as keys in a per-run history dictionary. They are not appended to
+features, embedded, or passed to the network. Histories reset at the beginning of every run.
+Only current and prior observations are used; no future window or target label enters the
+sequence. If a pair is absent or held for several windows, the relative gap feature records
+that elapsed window count. The current GAT graph is still rebuilt from the active host pairs
+in the current 10-second window.
+
+Initial controlled grid (relative node features, `host_fingerprint` dropped):
+
+- `gat_d3qn`: `--layers 2 --temporal-window 1` (existing reference)
+- `gat_gru_d3qn`: `--layers 2 --temporal-window 4` (temporal graph model)
+- `edge_gru_d3qn`: `--layers 0 --temporal-window 4` (temporal encoder without graph message passing)
+
+Run a short plumbing check first:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_temporal_grid.ps1 -Smoke
+```
+
+Then run the three-seed comparison:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_temporal_grid.ps1 -Configs ton,cic -Seeds 0,1,2 -Epochs 2
+```
+
+The script is resumable using marker files in `experiments/temporal_grid_done`; logs are
+written to `experiments/temporal_grid_logs`. The grid is an experiment launcher, not evidence
+that the temporal model improves transfer. Compare mean and standard deviation across seeds
+and inspect target-domain metrics before making that claim.

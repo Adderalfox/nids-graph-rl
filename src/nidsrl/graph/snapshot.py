@@ -8,7 +8,8 @@ carries each pair's own history.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -30,6 +31,8 @@ class Snapshot:
     src: np.ndarray  # (E,) local node index
     dst: np.ndarray  # (E,)
     node_x: np.ndarray  # (N, NODE_DIM): [abs(4) | rel(4)], see NODE_MODES
+    edge_seq: np.ndarray | None = None  # (E, K, D+1): recent pair observations + relative gap
+    edge_lengths: np.ndarray | None = None  # (E,): valid sequence lengths
 
     @property
     def n_edges(self) -> int:
@@ -40,18 +43,22 @@ class Snapshot:
         return len(self.node_x)
 
     def nbytes(self) -> int:
-        return int(self.x.nbytes + self.src.nbytes + self.dst.nbytes + self.node_x.nbytes)
+        extra = 0 if self.edge_seq is None else self.edge_seq.nbytes
+        extra += 0 if self.edge_lengths is None else self.edge_lengths.nbytes
+        return int(self.x.nbytes + self.src.nbytes + self.dst.nbytes + self.node_x.nbytes + extra)
 
 
 def build_snapshot(
-    obs: np.ndarray, src_ids: np.ndarray, dst_ids: np.ndarray, keep: np.ndarray | None = None
+    obs: np.ndarray, src_ids: np.ndarray, dst_ids: np.ndarray, keep: np.ndarray | None = None,
+    edge_seq: np.ndarray | None = None, edge_lengths: np.ndarray | None = None,
 ) -> Snapshot:
     """`obs` must be the FULL observation (the flow count is read from it before masking)."""
     e = len(obs)
     d = len(keep) if keep is not None else obs.shape[1]
     if e == 0:
         z = np.zeros(0, dtype=np.int64)
-        return Snapshot(np.zeros((0, d), np.float32), z, z, np.zeros((0, NODE_DIM), np.float32))
+        return Snapshot(np.zeros((0, d), np.float32), z, z, np.zeros((0, NODE_DIM), np.float32),
+                        edge_seq, edge_lengths)
     nodes, inv = np.unique(np.concatenate([src_ids, dst_ids]), return_inverse=True)
     s, t = inv[:e].astype(np.int64), inv[e:].astype(np.int64)
     n = len(nodes)
@@ -68,7 +75,38 @@ def build_snapshot(
     ).astype(np.float32) / 4.0
     node_x = np.concatenate([abs_x, rel_x], axis=1)
     x = (obs[:, keep] if keep is not None else obs).astype(np.float32)
-    return Snapshot(x, s, t, node_x)
+    return Snapshot(x, s, t, node_x, edge_seq, edge_lengths)
+
+
+@dataclass
+class PairTemporalHistory:
+    """Causal, per-host-pair observation history; pair keys are never model features."""
+
+    window: int = 4
+    _items: dict[int, deque[tuple[int, np.ndarray]]] = field(default_factory=dict)
+
+    def reset(self) -> None:
+        self._items.clear()
+
+    def build(
+        self, obs: np.ndarray, pair_keys: np.ndarray, t: int, keep: np.ndarray | None = None
+    ) -> tuple[np.ndarray, np.ndarray]:
+        if self.window < 1:
+            raise ValueError("temporal window must be at least 1")
+        x = (obs[:, keep] if keep is not None else obs).astype(np.float32)
+        seq = np.zeros((len(x), self.window, x.shape[1] + 1), dtype=np.float16)
+        lengths = np.zeros(len(x), dtype=np.int64)
+        for i, (key, row) in enumerate(zip(pair_keys, x, strict=True)):
+            k = int(key)
+            items = self._items.setdefault(k, deque(maxlen=self.window))
+            items.append((int(t), row.copy()))
+            values = list(items)
+            lengths[i] = len(values)
+            for j, (stamp, value) in enumerate(values):
+                dt = 1 if j == 0 else max(stamp - values[j - 1][0], 1)
+                seq[i, j, :-1] = value
+                seq[i, j, -1] = np.log1p(min(dt, 64)) / np.log(65.0)
+        return seq, lengths
 
 
 @dataclass
@@ -79,6 +117,8 @@ class GraphBatch:
     src: np.ndarray
     dst: np.ndarray
     node_x: np.ndarray
+    edge_seq: np.ndarray
+    edge_lengths: np.ndarray
     edge_ptr: np.ndarray
     node_ptr: np.ndarray
 
@@ -91,6 +131,15 @@ def collate(snaps: list[Snapshot]) -> GraphBatch:
         src=np.concatenate([s.src + node_ptr[i] for i, s in enumerate(snaps)]),
         dst=np.concatenate([s.dst + node_ptr[i] for i, s in enumerate(snaps)]),
         node_x=np.concatenate([s.node_x for s in snaps]),
+        edge_seq=np.concatenate([
+            s.edge_seq if s.edge_seq is not None else np.concatenate(
+                [s.x[:, None, :], np.zeros((s.n_edges, 0, s.x.shape[1]), np.float32)], axis=1
+            ) for s in snaps
+        ]),
+        edge_lengths=np.concatenate([
+            s.edge_lengths if s.edge_lengths is not None else np.ones(s.n_edges, np.int64)
+            for s in snaps
+        ]),
         edge_ptr=edge_ptr,
         node_ptr=node_ptr,
     )

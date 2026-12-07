@@ -38,6 +38,7 @@ def run_graph_dqn(
     tau: float = 0.005,
     windows_per_update: int = 8,
     node_mode: str = "abs",
+    temporal_window: int = 1,
     train_cfg: TrainConfig | None = None,
     drop_groups: tuple[str, ...] = (),
     keep_groups: tuple[str, ...] = (),
@@ -65,11 +66,13 @@ def run_graph_dqn(
     pairs = source_pairs(root, source, targets)
     dev = resolve_device(device)
     learner = TorchGraphLearner(
-        len(keep), hidden, heads, layers, True, lr, tau, device=dev, node_mode=node_mode
+        len(keep), hidden, heads, layers, True, lr, tau, device=dev, node_mode=node_mode,
+        temporal_window=temporal_window,
     )
     val_runs = data.runs("val", val_stride)
     best: dict[str, Any] = {}
-    name = "edgemlp" if layers == 0 else f"gat{layers}"
+    base_name = "edgemlp" if layers == 0 else f"gat{layers}"
+    name = f"{base_name}gru{temporal_window}" if temporal_window > 1 else base_name
 
     def validate(policy: GraphQPolicy) -> dict[str, Any]:
         return evaluate_loaded_runs(
@@ -83,7 +86,8 @@ def run_graph_dqn(
         f"train_runs={len(data.ids('train'))} val_runs={len(val_runs)}")  # fmt: skip
     history = train_graph_dqn(
         learner, HostPairEnv(env_cfg), data.ids("train"), data.get("train"), tc,
-        keep=keep, windows_per_update=windows_per_update, seed=seed, validate=validate,
+        keep=keep, windows_per_update=windows_per_update, temporal_window=temporal_window,
+        seed=seed, validate=validate,
         on_best=on_best, log=log,
     )  # fmt: skip
     if "state" in best:
@@ -92,14 +96,21 @@ def run_graph_dqn(
         log("  WARNING: no validation improvement recorded; using the last weights")
 
     val_snaps = [
-        collect_snap_run(HostPairEnv(env_cfg), r, keep) for r in data.runs("val", val_stride)
+        collect_snap_run(HostPairEnv(env_cfg), r, keep, temporal_window)
+        for r in data.runs("val", val_stride)
     ]
     thr = q_threshold_graph(learner.q_snapshot, val_snaps, fpr_target)
     log(f"  calibrated threshold on attack_score(Q) = {thr:.4f} (source-val FPR {fpr_target})")
     train_min = (time.perf_counter() - t_start) / 60.0  # training + validation + calibration
     policies = {
-        "argmax": (GraphQPolicy(learner.q_snapshot, keep, eps=0.0), f"{name}-d3qn"),
-        "cal": (GraphQThresholdPolicy(learner.q_snapshot, thr, keep), f"{name}-d3qn-cal"),
+        "argmax": (
+            GraphQPolicy(learner.q_snapshot, keep, eps=0.0,
+                         temporal_window=temporal_window), f"{name}-d3qn"
+        ),
+        "cal": (
+            GraphQThresholdPolicy(learner.q_snapshot, thr, keep,
+                                  temporal_window=temporal_window), f"{name}-d3qn-cal"
+        ),
     }
     out = {}
     for key, (policy, model) in policies.items():
@@ -121,7 +132,8 @@ def run_graph_dqn(
                 "variant": ablation_tag(drop_groups, keep_groups, tag),
                 "source": source, "seed": seed, "best_epoch": best.get("epoch"),
                 "threshold": thr if key == "cal" else None, "fpr_target": fpr_target,
-                "layers": layers, "node_mode": node_mode, "hidden": hidden, "heads": heads,
+                "layers": layers, "node_mode": node_mode,
+                "temporal_window": temporal_window, "hidden": hidden, "heads": heads,
                 "lr": lr, "tau": tau,
                 "windows_per_update": windows_per_update, "train": tc.to_dict(),
                 "env": {"inspect_windows": inspect_windows, "block_windows": block_windows,

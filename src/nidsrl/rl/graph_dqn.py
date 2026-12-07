@@ -27,24 +27,28 @@ class TorchGraphLearner:
         grad_clip: float = 10.0,
         device: str = "cpu",
         node_mode: str = "abs",
+        temporal_window: int = 1,
     ) -> None:
         self.device = torch.device(device)
         self.online = EdgeGAT(
             edge_dim, NODE_DIM, hidden, heads, layers, n_out=3, dueling=dueling,
-            node_mode=node_mode,
+            node_mode=node_mode, temporal=temporal_window > 1,
+            temporal_window=temporal_window,
         ).to(self.device)  # fmt: skip
         self.target = copy.deepcopy(self.online).requires_grad_(False)
         self.opt = torch.optim.Adam(self.online.parameters(), lr=lr)
         self.tau, self.delta, self.clip = tau, huber_delta, grad_clip
         self.meta = {"edge_dim": edge_dim, "hidden": hidden, "heads": heads,
-                     "layers": layers, "dueling": dueling, "node_mode": node_mode}  # fmt: skip
+                     "layers": layers, "dueling": dueling, "node_mode": node_mode,
+                     "temporal_window": temporal_window}  # fmt: skip
 
     def _t(self, a: np.ndarray, dtype: torch.dtype = torch.float32) -> torch.Tensor:
         return torch.as_tensor(a, dtype=dtype, device=self.device)
 
     def _inputs(self, g: GraphBatch) -> tuple[torch.Tensor, ...]:
         return (self._t(g.x), self._t(g.node_x), self._t(g.src, torch.long),
-                self._t(g.dst, torch.long))  # fmt: skip
+                self._t(g.dst, torch.long), self._t(g.edge_seq),
+                self._t(g.edge_lengths, torch.long))  # fmt: skip
 
     @torch.no_grad()
     def q_snapshot(self, snap: Snapshot) -> np.ndarray:

@@ -14,7 +14,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from nidsrl.graph.snapshot import GraphBatch, Snapshot, build_snapshot
+from nidsrl.graph.snapshot import GraphBatch, PairTemporalHistory, Snapshot, build_snapshot
 from nidsrl.rl.env import HostPairEnv
 from nidsrl.rl.graph_replay import GraphReplay, GraphRunBuilder, UpdateBatch
 from nidsrl.rl.policy import GraphQPolicy
@@ -54,6 +54,7 @@ def train_graph_dqn(
     *,
     keep: np.ndarray | None = None,
     windows_per_update: int = 8,
+    temporal_window: int = 1,
     seed: int = 0,
     validate: Callable[[GraphQPolicy], dict[str, Any]] | None = None,
     on_best: Callable[[dict[str, Any]], None] | None = None,
@@ -74,12 +75,17 @@ def train_graph_dqn(
             if run.n_groups == 0:
                 continue
             builder = GraphRunBuilder()
+            temporal = PairTemporalHistory(temporal_window) if temporal_window > 1 else None
             env.reset(run)
             while not env.done:
                 obs = env.observe()
                 n = len(obs["gids"])
                 if n:
-                    snap = build_snapshot(obs["obs"], obs["src"], obs["dst"], keep)
+                    seq = seq_len = None
+                    if temporal is not None:
+                        pair_keys = run.g_pair[obs["gids"]]
+                        seq, seq_len = temporal.build(obs["obs"], pair_keys, obs["t"], keep)
+                    snap = build_snapshot(obs["obs"], obs["src"], obs["dst"], keep, seq, seq_len)
                     builder.add_snapshot(obs["t"], snap)
                     if obs["transitions"] is not None:
                         builder.add_transitions(obs["transitions"])
@@ -113,7 +119,10 @@ def train_graph_dqn(
             "replay": len(replay),
         }  # fmt: skip
         if validate is not None and epoch % cfg.val_every_epochs == 0:
-            rep = validate(GraphQPolicy(learner.q_snapshot, keep, eps=0.0))
+            rep = validate(
+                GraphQPolicy(learner.q_snapshot, keep, eps=0.0,
+                             temporal_window=temporal_window)
+            )
             score = rep["binary"][cfg.val_metric]
             score = -np.inf if score is None else float(score)
             rec["val"] = {

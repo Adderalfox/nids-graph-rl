@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from nidsrl.graph.snapshot import Snapshot, build_snapshot
+from nidsrl.graph.snapshot import PairTemporalHistory, Snapshot, build_snapshot
 from nidsrl.rl.env import BLOCK, HostPairEnv
 from nidsrl.rl.targets import attack_score, select_actions
 
@@ -93,14 +93,23 @@ class GraphQPolicy:
         keep: np.ndarray | None = None,
         eps: float = 0.0,
         rng: np.random.Generator | None = None,
+        temporal_window: int = 1,
     ) -> None:
         self.q_fn, self.keep, self.eps = q_fn, keep, eps
         self.rng = rng or np.random.default_rng(0)
+        self.temporal = PairTemporalHistory(temporal_window) if temporal_window > 1 else None
 
     def act(self, obs: dict[str, Any], env: HostPairEnv) -> tuple[np.ndarray, np.ndarray]:
+        if obs["t"] == 0 and self.temporal is not None:
+            self.temporal.reset()
         if len(obs["obs"]) == 0:
             return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.float32)
-        q = np.asarray(self.q_fn(build_snapshot(obs["obs"], obs["src"], obs["dst"], self.keep)))
+        seq = lengths = None
+        if self.temporal is not None:
+            keys = env.run.g_pair[obs["gids"]]
+            seq, lengths = self.temporal.build(obs["obs"], keys, obs["t"], self.keep)
+        snap = build_snapshot(obs["obs"], obs["src"], obs["dst"], self.keep, seq, lengths)
+        q = np.asarray(self.q_fn(snap))
         return select_actions(q, self.eps, self.rng), attack_score(q)
 
 
@@ -138,12 +147,21 @@ class GraphQThresholdPolicy:
         q_fn: Callable[[Snapshot], np.ndarray],
         threshold: float,
         keep: np.ndarray | None = None,
+        temporal_window: int = 1,
     ) -> None:
         self.q_fn, self.threshold, self.keep = q_fn, threshold, keep
+        self.temporal = PairTemporalHistory(temporal_window) if temporal_window > 1 else None
 
     def act(self, obs: dict[str, Any], env: HostPairEnv) -> tuple[np.ndarray, np.ndarray]:
+        if obs["t"] == 0 and self.temporal is not None:
+            self.temporal.reset()
         if len(obs["obs"]) == 0:
             return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.float32)
-        q = np.asarray(self.q_fn(build_snapshot(obs["obs"], obs["src"], obs["dst"], self.keep)))
+        seq = lengths = None
+        if self.temporal is not None:
+            keys = env.run.g_pair[obs["gids"]]
+            seq, lengths = self.temporal.build(obs["obs"], keys, obs["t"], self.keep)
+        snap = build_snapshot(obs["obs"], obs["src"], obs["dst"], self.keep, seq, lengths)
+        q = np.asarray(self.q_fn(snap))
         s = attack_score(q)
         return np.where(s > self.threshold, _alert_action(q), 0).astype(np.int64), s

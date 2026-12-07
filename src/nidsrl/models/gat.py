@@ -76,6 +76,8 @@ class EdgeGAT(nn.Module):
         dueling: bool = False,
         head_hidden: int = 128,
         node_mode: str = "abs",
+        temporal: bool = False,
+        temporal_window: int = 4,
     ) -> None:
         super().__init__()
         if node_mode not in NODE_MODES:
@@ -84,9 +86,16 @@ class EdgeGAT(nn.Module):
         mask = torch.zeros(node_dim)
         mask[lo:hi] = 1.0  # which node-feature columns the model may see
         self.register_buffer("node_mask", mask)
+        self.temporal = bool(temporal)
+        self.temporal_window = int(temporal_window)
+        if self.temporal_window < 1:
+            raise ValueError("temporal_window must be >= 1")
         self.edge_enc = nn.Sequential(
             nn.Linear(edge_dim, hidden), nn.ReLU(), nn.Linear(hidden, hidden)
         )
+        if self.temporal:
+            self.temporal_gru = nn.GRU(edge_dim + 1, hidden, batch_first=True)
+            self.temporal_fuse = nn.Sequential(nn.Linear(2 * hidden, hidden), nn.ReLU())
         self.node_enc = nn.Sequential(nn.Linear(node_dim, hidden), nn.ReLU())
         self.layers = nn.ModuleList(GATLayer(hidden, heads) for _ in range(layers))
         self.body = nn.Sequential(
@@ -101,9 +110,20 @@ class EdgeGAT(nn.Module):
             self.head = nn.Linear(head_hidden, n_out)
 
     def forward(
-        self, x: torch.Tensor, node_x: torch.Tensor, src: torch.Tensor, dst: torch.Tensor
+        self, x: torch.Tensor, node_x: torch.Tensor, src: torch.Tensor, dst: torch.Tensor,
+        edge_seq: torch.Tensor | None = None, edge_lengths: torch.Tensor | None = None,
     ) -> torch.Tensor:
         e = self.edge_enc(x)
+        if self.temporal:
+            if edge_seq is None:
+                raise ValueError("temporal EdgeGAT requires edge_seq")
+            if edge_lengths is None:
+                edge_lengths = torch.full((len(x),), edge_seq.shape[1], dtype=torch.long,
+                                          device=edge_seq.device)
+            seq_out, _ = self.temporal_gru(edge_seq)
+            rows = torch.arange(len(x), device=x.device)
+            temporal_e = seq_out[rows, edge_lengths.clamp(min=1) - 1]
+            e = self.temporal_fuse(torch.cat([e, temporal_e], dim=1))
         h = self.node_enc(node_x * self.node_mask)
         for layer in self.layers:
             h = layer(h, e, src, dst)

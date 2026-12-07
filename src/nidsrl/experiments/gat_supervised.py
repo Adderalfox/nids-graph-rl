@@ -21,7 +21,9 @@ import numpy as np
 
 from nidsrl.experiments.pair_baseline import weighted_threshold_at_fpr
 from nidsrl.experiments.rl_common import ablation_tag, make_data, source_env_cfg, source_pairs
-from nidsrl.graph.snapshot import GraphBatch, Snapshot, build_snapshot, collate
+from nidsrl.graph.snapshot import (
+    GraphBatch, PairTemporalHistory, Snapshot, build_snapshot, collate,
+)
 from nidsrl.rl.env import BLOCK, INSPECT, EnvConfig, HostPairEnv
 from nidsrl.rl.obs import obs_keep_indices
 from nidsrl.rl.policy import GraphThresholdPolicy
@@ -43,17 +45,25 @@ class SnapRun:
         return edges + labels
 
 
-def collect_snap_run(env: HostPairEnv, run: RunData, keep: np.ndarray | None) -> SnapRun:
+def collect_snap_run(
+    env: HostPairEnv, run: RunData, keep: np.ndarray | None, temporal_window: int = 1
+) -> SnapRun:
     """Window graphs of one run under a do-nothing policy (nothing is held)."""
     snaps: list[Snapshot] = []
     A: list[np.ndarray] = []
     B: list[np.ndarray] = []
+    temporal = PairTemporalHistory(temporal_window) if temporal_window > 1 else None
     env.reset(run)
     while not env.done:
         obs = env.observe()
         n = len(obs["gids"])
         if n:
-            snaps.append(build_snapshot(obs["obs"], obs["src"], obs["dst"], keep))
+            seq = lengths = None
+            if temporal is not None:
+                seq, lengths = temporal.build(
+                    obs["obs"], run.g_pair[obs["gids"]], obs["t"], keep
+                )
+            snaps.append(build_snapshot(obs["obs"], obs["src"], obs["dst"], keep, seq, lengths))
             a, b = env.current_labels()
             A.append(a.astype(np.float64))
             B.append(b.astype(np.float64))

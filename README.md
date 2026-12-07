@@ -7,8 +7,8 @@ reinforcement learning.
 Dueling Double DQN and topology-aware evolutionary experience replay degrade
 less than baselines when trained on one dataset and tested zero-shot on others?
 
-> Status: **Phase 0 (foundations)**. Results tables and figures will appear here
-> as phases complete. See `docs/PHASES.md` for the roadmap and decision log.
+> Status: **Temporal GAT+GRU extension implemented; full-data experiments pending.**
+> See `docs/PHASES.md` for the roadmap, design decisions, and experiment protocol.
 
 ## Setup (Windows, Git Bash)
 
@@ -18,8 +18,8 @@ Requires [uv](https://docs.astral.sh/uv/). Python is managed by uv.
 # 1. Install the pinned Python (reads .python-version)
 uv python install
 
-# 2. Create .venv and install everything, including the GPU build of PyTorch
-uv sync --extra gpu
+# 2. Install the project dependencies (does not install the optional PyTorch extra)
+uv sync
 
 # 3. Verify
 uv run python scripts/check_env.py
@@ -27,10 +27,12 @@ uv run pytest
 uv run ruff check src tests scripts
 ```
 
-`check_env.py` should report your GPU (RTX 3050 Ti) and `seeding : OK`.
-Commit `uv.lock` so every machine resolves identical versions.
-Add a dependency with `uv add <package>`, and a dev tool with `uv add --dev <package>`.
-Plain `uv sync` (no extra) installs without torch, which is what CI does.
+`check_env.py` should report `seeding : OK`. The graph-DQN experiments require PyTorch;
+use the PyTorch installation already present in your project environment. Do not run
+`uv sync --extra gpu` as part of this workflow: that optional extra resolves and downloads
+PyTorch. Plain `uv sync` installs the project and development dependencies without the
+optional PyTorch extra. Add a dependency with `uv add <package>`, and a dev tool with
+`uv add --dev <package>`.
 
 ## Repository layout
 
@@ -54,3 +56,26 @@ data/         datasets (git-ignored; see data/README.md)
 3. Reported numbers are mean ± std over 5 seeds.
 4. Scalers and any learned preprocessing are fit on training data only.
 
+
+## Temporal GAT + GRU experiments
+
+The existing per-window GAT+D3QN is retained as the control (`--temporal-window 1`).
+The temporal model uses a GRU over up to four recent observations for each host pair
+(`--temporal-window 4`), then applies the current-window GAT and Dueling Double-DQN head.
+Pair IDs are history lookup keys only and never become model features.
+
+Run the short pipeline check first:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_temporal_grid.ps1 -Smoke
+```
+
+Run the three-seed comparison after the smoke run succeeds:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/run_temporal_grid.ps1 -Configs ton,cic -Seeds 0,1,2 -Epochs 2
+```
+
+The grid compares GAT+D3QN, GAT+GRU+D3QN, and GRU+D3QN without graph message passing.
+It uses relative node features and drops the `host_fingerprint` feature group for all variants.
+See `docs/PHASES.md` for the exact protocol and interpretation cautions.

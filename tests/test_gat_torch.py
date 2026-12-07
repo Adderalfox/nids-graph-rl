@@ -109,3 +109,22 @@ def test_node_modes_select_columns():
     c = ab(t(g.x), t(g.node_x), t(g.src), t(g.dst))
     d = ab(t(g.x), t(nx), t(g.src), t(g.dst))
     assert not torch.allclose(c, d)
+
+
+def test_temporal_edgegat_uses_sequence_and_backpropagates():
+    torch.manual_seed(11)
+    rng = np.random.default_rng(11)
+    s = _snap(rng, n=5, e=8, d=5)
+    seq = rng.normal(size=(s.n_edges, 4, 6)).astype(np.float32)
+    lengths = np.full(s.n_edges, 4, dtype=np.int64)
+    s.edge_seq, s.edge_lengths = seq, lengths
+    g = collate([s])
+    net = EdgeGAT(5, NODE_DIM, hidden=16, heads=2, layers=2, n_out=3,
+                  dueling=True, temporal=True, temporal_window=4)
+    out = net(torch.tensor(g.x), torch.tensor(g.node_x), torch.tensor(g.src),
+              torch.tensor(g.dst), torch.tensor(g.edge_seq),
+              torch.tensor(g.edge_lengths))
+    assert out.shape == (s.n_edges, 3)
+    out.square().mean().backward()
+    assert net.temporal_gru.weight_ih_l0.grad is not None
+    assert torch.isfinite(net.temporal_gru.weight_ih_l0.grad).all()
